@@ -42,6 +42,7 @@ void config_defaults(Config *cfg)
     copy_value(cfg->music_file, PATH_LEN, "MENU.MID");
     cfg->music_rate = 560;
     cfg->saver_minutes = 3;
+    cfg->start_on_boot = 0;
 }
 
 int config_load(const char *filename, Config *cfg)
@@ -82,6 +83,7 @@ int config_load(const char *filename, Config *cfg)
             else if (same(key, "MusicFile")) copy_value(cfg->music_file, PATH_LEN, value);
             else if (same(key, "MusicRate")) cfg->music_rate = atoi(value);
             else if (same(key, "ScreenSaverMinutes")) cfg->saver_minutes = atoi(value);
+            else if (same(key, "StartOnBoot")) cfg->start_on_boot = same(value, "Yes") || same(value, "True") || atoi(value) != 0;
         } else if (current >= 0) {
             if (same(key, "Label")) copy_value(cfg->games[current].label, LABEL_LEN, value);
             else if (same(key, "Path")) copy_value(cfg->games[current].path, PATH_LEN, value);
@@ -104,10 +106,11 @@ int config_save(const char *filename, const Config *cfg)
     fp = fopen(filename, "wt");
     if (!fp) return 0;
     fprintf(fp, "; 486 Game Launcher configuration\n\n[Launcher]\n");
-    fprintf(fp, "Title=%s\nBgiPath=%s\nColumns=%d\nRows=%d\nAllowExit=%s\nMusic=%s\nMusicFile=%s\nMusicRate=%d\nScreenSaverMinutes=%d\n",
+    fprintf(fp, "Title=%s\nBgiPath=%s\nColumns=%d\nRows=%d\nAllowExit=%s\nMusic=%s\nMusicFile=%s\nMusicRate=%d\nScreenSaverMinutes=%d\nStartOnBoot=%s\n",
             cfg->title, cfg->bgi_path, cfg->columns, cfg->rows,
             cfg->allow_exit ? "Yes" : "No", cfg->music ? "Yes" : "No",
-            cfg->music_file, cfg->music_rate, cfg->saver_minutes);
+            cfg->music_file, cfg->music_rate, cfg->saver_minutes,
+            cfg->start_on_boot ? "Yes" : "No");
     for (i = 0; i < cfg->count; i++) {
         fprintf(fp, "\n[Game%d]\nLabel=%s\nPath=%s\nExe=%s\nArgs=%s\n",
                 i + 1, cfg->games[i].label, cfg->games[i].path,

@@ -25,6 +25,7 @@ typedef struct {
     char music_file[PATH_LEN];
     int music_rate;
     int saver_minutes;
+    int start_on_boot;
     int count;
     Game games[MAX_GAMES];
 } Config;

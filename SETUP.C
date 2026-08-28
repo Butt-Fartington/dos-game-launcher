@@ -8,9 +8,73 @@
 #include "CONFIG.H"
 
 #define INI_FILE "GAMES.INI"
+#define BOOT_BEGIN "REM --- DOS GAME LAUNCHER START ---"
+#define BOOT_END   "REM --- DOS GAME LAUNCHER END ---"
 
 /* Keep this large structure off DOS's small runtime stack. */
 static Config cfg;
+static char launcher_dir[PATH_LEN];
+static int original_start_on_boot;
+
+static int same_text(const char *a, const char *b)
+{
+    while (*a && *b) {
+        if (toupper((unsigned char)*a) != toupper((unsigned char)*b)) return 0;
+        a++; b++;
+    }
+    return *a == *b;
+}
+
+/* Add or remove only our marked section, leaving the rest of AUTOEXEC.BAT alone. */
+static int update_autoexec(int enabled)
+{
+    FILE *in, *out;
+    char autoexec[20], temporary[20], backup[20], line[256], check[256];
+    char drive;
+    int skipping = 0, had_autoexec;
+    const char *comspec = getenv("COMSPEC");
+
+    drive = (comspec && comspec[1] == ':') ? toupper(comspec[0]) : 'C';
+    sprintf(autoexec, "%c:\\AUTOEXEC.BAT", drive);
+    sprintf(temporary, "%c:\\DGLAUTO.$$$", drive);
+    sprintf(backup, "%c:\\AUTOEXEC.DGL", drive);
+    in = fopen(autoexec, "rt");
+    had_autoexec = in != NULL;
+    out = fopen(temporary, "wt");
+    if (!out) { if (in) fclose(in); return 0; }
+
+    if (in) {
+        while (fgets(line, sizeof(line), in)) {
+            strcpy(check, line); trim(check);
+            if (same_text(check, BOOT_BEGIN)) { skipping = 1; continue; }
+            if (skipping && same_text(check, BOOT_END)) { skipping = 0; continue; }
+            if (!skipping) fputs(line, out);
+        }
+        fclose(in);
+    }
+    if (enabled) {
+        char path_only[PATH_LEN];
+        strcpy(path_only, launcher_dir);
+        if (path_only[1] == ':') memmove(path_only, path_only + 2, strlen(path_only + 2) + 1);
+        fprintf(out, "\n%s\n%c:\nCD %s\nCALL MENU.BAT\n%s\n",
+                BOOT_BEGIN, toupper(launcher_dir[0]), path_only, BOOT_END);
+    }
+    if (fclose(out) != 0) { remove(temporary); return 0; }
+
+    if (!enabled && !had_autoexec) {
+        remove(temporary);
+        return 1;
+    }
+
+    remove(backup);
+    if (had_autoexec && rename(autoexec, backup) != 0) { remove(temporary); return 0; }
+    if (rename(temporary, autoexec) != 0) {
+        if (had_autoexec) rename(backup, autoexec);
+        remove(temporary);
+        return 0;
+    }
+    return 1;
+}
 
 #define MAX_BROWSER_ITEMS 128
 #define BROWSER_ROWS 16
@@ -195,12 +259,16 @@ static void settings(Config *cfg)
     if (cfg->music_rate != 700) cfg->music_rate = 560;
     cfg->saver_minutes = read_number("Screen saver delay in minutes (0 disables)",
                                      cfg->saver_minutes, 0, 60);
+    cfg->start_on_boot = read_number("Start launcher when DOS boots (0/1)",
+                                     cfg->start_on_boot, 0, 1);
 }
 
 int main(void)
 {
     char line[20]; int choice, n, i, changed = 0;
+    if (!_getcwd(launcher_dir, sizeof(launcher_dir))) strcpy(launcher_dir, "C:\\LAUNCHER");
     if (!config_load(INI_FILE, &cfg)) config_defaults(&cfg);
+    original_start_on_boot = cfg.start_on_boot;
     for (;;) {
         system("cls");
         printf("486 GAME LAUNCHER SETUP\n=======================\n");
@@ -233,7 +301,15 @@ int main(void)
             if (n >= 0 && n < cfg.count - 1) { Game t = cfg.games[n + 1]; cfg.games[n + 1] = cfg.games[n]; cfg.games[n] = t; changed = 1; }
         } else if (choice == 6) { settings(&cfg); changed = 1; }
         else if (choice == 7) {
-            if (config_save(INI_FILE, &cfg)) { printf("Saved %s.\n", INI_FILE); return 0; }
+            if (config_save(INI_FILE, &cfg)) {
+                printf("Saved %s.\n", INI_FILE);
+                if ((cfg.start_on_boot || cfg.start_on_boot != original_start_on_boot) &&
+                    !update_autoexec(cfg.start_on_boot)) {
+                    printf("Could not update AUTOEXEC.BAT. Your game settings were saved.\nPress a key.");
+                    getch();
+                }
+                return 0;
+            }
             printf("Could not save %s. Press a key.\n", INI_FILE); getch();
         } else if (choice == 8) {
             if (!changed) return 0;

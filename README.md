@@ -85,7 +85,8 @@ files that a DOS game might use.
 Once you select a program, Setup fills in the working directory and executable
 for you. You can press `M` instead if you would rather type the paths manually.
 Use Launcher Settings to change the title, music, screen saver delay, and
-whether people are allowed to exit the menu.
+whether people are allowed to exit the menu. It also has a **Start launcher
+when DOS boots** switch, so Setup can take care of the boot entry for you.
 
 ## Configuration
 
@@ -101,6 +102,7 @@ Music=Yes
 MusicFile=MENU.MID
 MusicRate=560
 ScreenSaverMinutes=3
+StartOnBoot=No
 
 [Game1]
 Label=COMMANDER KEEN 4
@@ -135,12 +137,18 @@ There is no DOS extender or separate graphics driver to install.
 
 ## Boot directly into the launcher
 
-If you want the computer to go straight into the game menu when it boots, put
-this near the end of `C:\AUTOEXEC.BAT`:
+The easy way is to run `SETUP.EXE`, choose **Launcher Settings**, and set
+**Start launcher when DOS boots** to `1`. Setup adds a clearly marked section
+to `C:\AUTOEXEC.BAT`. Set it back to `0` later and Setup removes only that
+section, leaving the rest of your boot configuration alone. When it updates an
+existing file, it also keeps the previous copy as `C:\AUTOEXEC.DGL`.
+
+If you would rather set it up by hand, put this near the end of
+`C:\AUTOEXEC.BAT`:
 
 ```bat
 CD \LAUNCHER
-MENU
+CALL MENU.BAT
 ```
 
 For something kids or guests will be using, set `AllowExit=No`. That keeps the
