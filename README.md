@@ -58,6 +58,8 @@ conventional memory to memory-sensitive DOS games.
 
 ## Setup utility
 
+![DOS Game Launcher setup utility](screenshots/dos-game-launcher-setup.png)
+
 When adding or editing a game, press `B` to browse. The browser displays DOS
 directories and launchable `.EXE`/`.COM` files.
 
